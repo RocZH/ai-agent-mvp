@@ -31,11 +31,13 @@ ai-agent-mvp/                         # 本项目根目录
 │   ├── __init__.py
 │   ├── config.py                     # 全局强类型配置（pydantic-settings 统一强类型配置）
 │   ├── logger.py                     # 统一初始化日志（兼顾控制台高亮 + 按天轮转文件日志）
-│   └── agent_builder.py              # 组装 Deep Agent + SkillsMiddleware + tools_resolver + HITL
-├── adapters/                         # IM 连接器层和终端调试
+│   ├── tools.py                      # 独立本地业务工具集与注册表（供 SkillsMiddleware 懒加载查表）
+│   └── agent_builder.py              # 组装并返回配置了 MCP 和 Tools 懒加载、HITL 断点与 SQLite 持久化的 Deep Agent
+├── adapters/                         # IM 连接器层和本地终端调试器
 │   ├── __init__.py
 │   ├── cli_runner.py                 # 终端本地调试入口
 │   └── feishu_bot.py                 # 飞书长连接 + 交互卡片适配器
+├── data/                             # 持久化状态数据目录（SQLite 数据库文件）
 ├── tests/                            # 测试文件的目录（pytest 使用 importlib 模式加载）
 └── main.py                           # [主进程入口] 启动 IM 机器人
 ```
@@ -45,5 +47,7 @@ ai-agent-mvp/                         # 本项目根目录
 ```shell
 "mcp>=1.9.0,<2.0" uvicorn starlette
 langchain-mcp-adapters
+deepagents langchain-openai
+langgraph-checkpoint-sqlite aiosqlite
 ```
 

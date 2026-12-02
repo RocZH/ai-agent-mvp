@@ -38,6 +38,6 @@ def get_datetime(lonLatStr: str) -> str:
 	return now.strftime("%Y-%m-%d %H:%M:%S %Z")
 
 
-# 以子进程运行
+# 以本地 stdio 子进程运行
 if __name__ == "__main__":
 	mcp.run(transport="stdio")

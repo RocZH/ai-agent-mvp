@@ -1,4 +1,4 @@
-.PHONY: init-token weather_mcp cli bot test
+.PHONY: init-token weather_mcp cli bot test integration-test
 
 # 0. 自动生成新 Token 并替换 .env 里的配置行：
 init-token:
@@ -18,4 +18,7 @@ bot:
 
 # 4. 运行单元测试
 test:
-	uv run pytest
+	uv run pytest -v
+
+integration-test:
+	uv run pytest -o addopts="" -m integration -v

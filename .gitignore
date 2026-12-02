@@ -799,3 +799,6 @@ FodyWeavers.xsd
 # 放行 Agent Skills 规范中的 scripts 目录
 !.agents/**/scripts/
 !.agents/**/scripts/**
+
+# 数据库文件目录
+data/
