@@ -44,6 +44,15 @@ class BearerAuthASGIMiddleware:
 
 # 以独立 HTTP 鉴权服务启动（作为独立主进程直接运行）
 if __name__ == "__main__":
+	import logging
+
+	'''
+	MultiServerMCPClient 拿到结果后立即发送 DELETE /mcp 主动销毁临时建立的 streamable_http 会话，此时服务端仍在等待新消息，内存流被关闭后就会抛出 anyio.ClosedResourceError，
+	# mcp SDK 源码在 standalone_sse_writer 中捕获了这个异常并直接调用了 logger.exception("Error in standalone SSE writer")
+	# 过滤 MCP streamable_http 在客户端主动 DELETE session 时产生的无害 anyio.ClosedResourceError 日志
+	'''
+	logging.getLogger("mcp.server.streamable_http").setLevel(logging.CRITICAL)
+
 	# 使用官方 mcp SDK 的内置 mcp.server.fastmcp 的 Streamable HTTP 挂载方法
 	app = mcp.streamable_http_app()
 	app.add_middleware(BearerAuthASGIMiddleware)

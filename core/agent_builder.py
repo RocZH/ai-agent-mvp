@@ -42,7 +42,7 @@ async def build_agent(exit_stack: AsyncExitStack):
 	logger.info("持久化状态库已就绪: {}", db_path)
 
 	# 2. 配置 MultiServerMCPClient 连接 Weather (HTTP + Bearer Token) 与 Public (Stdio) 两个 MCP 服务端，并提取工具列表
-	# 并通过 tool_name_prefix=True 做命名空间隔离
+	# 并通过 tool_name_prefix=True 自动加前缀（如：weather_、public_）做命名空间隔离
 	mcp_client = MultiServerMCPClient(
 		{
 			"weather": {
