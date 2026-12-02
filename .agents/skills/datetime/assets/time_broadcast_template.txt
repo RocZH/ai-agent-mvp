@@ -1,0 +1,2 @@
+当地时间：${local_geo_time}
+系统时间：${system_time}（${sync_conclusion}）
