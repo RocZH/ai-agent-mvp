@@ -30,6 +30,7 @@ ai-agent-mvp/                         # 本项目根目录
 ├── core/                             # 核心大脑（纯业务逻辑与配置，与 IM 平台对接无关）
 │   ├── __init__.py
 │   ├── config.py                     # 全局强类型配置（pydantic-settings 统一强类型配置）
+│   ├── logger.py                     # 统一初始化日志（兼顾控制台高亮 + 按天轮转文件日志）
 │   └── agent_builder.py              # 组装 Deep Agent + SkillsMiddleware + tools_resolver + HITL
 ├── adapters/                         # IM 连接器层和终端调试
 │   ├── __init__.py

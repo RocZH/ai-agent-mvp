@@ -1,13 +1,14 @@
 import sys
 from pathlib import Path
 
-# 确保直接运行 python mcp_servers/weather_server.py 时能正确导入根目录下的 core.config
+# 确保直接运行 python mcp_servers/weather_server.py 时能正确导入根目录下的 core
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import uvicorn
 from starlette.responses import JSONResponse
 from mcp.server.fastmcp import FastMCP
 from core.config import settings
+from core.logger import logger
 
 mcp = FastMCP("WeatherServer")
 
@@ -31,6 +32,7 @@ class BearerAuthASGIMiddleware:
 			headers = dict(scope.get("headers", []))
 			auth_header = headers.get(b"authorization", b"").decode("utf-8")
 			if auth_header != f"Bearer {settings.weather_mcp_token}":
+				logger.warning("拒绝未授权 MCP 请求 | 来源: {} | Header: {}", scope.get("client"), auth_header[:15])
 				response = JSONResponse(
 					{"error": "Unauthorized: Invalid or missing MCP Token"},
 					status_code=401,
@@ -40,7 +42,7 @@ class BearerAuthASGIMiddleware:
 		await self.app(scope, receive, send)
 
 
-# 以独立 HTTP 鉴权服务启动
+# 以独立 HTTP 鉴权服务启动（作为独立主进程直接运行）
 if __name__ == "__main__":
 	# 使用官方 mcp SDK 的内置 mcp.server.fastmcp 的 Streamable HTTP 挂载方法
 	app = mcp.streamable_http_app()

@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "langchain-mcp-adapters>=0.3.1",
+    "loguru>=0.8.0",
     "mcp>=1.9.0,<2.0",
     "pydantic-settings>=2.16.3",
     "starlette>=1.10.0",
