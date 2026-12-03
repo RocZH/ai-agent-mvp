@@ -56,10 +56,8 @@ async def run_cli() -> None:
 						)
 
 						prefix = f"({idx}/{total}) " if total > 1 else ""
-						tool_label = tool_name
 						if tool_name == "get_location":
 							print(f"\n⚠️  {prefix}[位置权限申请] 助手请求获取您的当前坐标: {tool_args}")
-							tool_label = "位置信息使用"
 						else:
 							print(f"\n⚠️  {prefix}[工具执行申请] 助手请求调用 `{tool_name}`，参数: {tool_args}")
 
@@ -70,7 +68,7 @@ async def run_cli() -> None:
 						else:
 							decision = {
 								"type": "reject",
-								"message": f"用户拒绝了 `{tool_label}` 的授权，请直接告知用户因未获得授权无法完成该操作。",
+								"message": "用户拒绝了位置授权，请直接告知用户因未获得位置授权无法查询。",
 							}
 
 						logger.info("HITL 人工决策记录 ({}/{}): {} -> {}", idx, total, tool_name, decision["type"])
