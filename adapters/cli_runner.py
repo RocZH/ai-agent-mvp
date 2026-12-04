@@ -3,9 +3,15 @@ import uuid
 from contextlib import AsyncExitStack
 from typing import Any
 
-from langgraph.types import Command
 from core.agent_builder import build_agent
-from core.logger import logger
+from core.hitl import (
+	approve_decision,
+	build_resume_command,
+	extract_action_requests,
+	log_action_request,
+	log_decision,
+	reject_decision,
+)
 
 
 async def run_cli() -> None:
@@ -37,10 +43,8 @@ async def run_cli() -> None:
 				result = await agent.ainvoke(payload, config=config)
 
 				# 检查是否命中 HITL 位置审批断点
-				if "__interrupt__" in result:
-					interrupt_val = result["__interrupt__"][0].value
-					# 兼容可能存在多个 interrupt 对象的情况，通常取第一个的 value
-					action_requests = interrupt_val.get("action_requests", [])
+				action_requests = extract_action_requests(result)
+				if action_requests is not None:
 					decisions = []
 
 					total = len(action_requests)
@@ -50,10 +54,7 @@ async def run_cli() -> None:
 					for idx, action in enumerate(action_requests, start=1):
 						tool_name = action["name"]
 						tool_args = action["args"]
-						logger.warning(
-							"HITL 断点触发 ({}/{}) | 工具: {} | 参数: {}",
-							idx, total, tool_name, tool_args
-						)
+						log_action_request(idx, total, tool_name, tool_args)
 
 						prefix = f"({idx}/{total}) " if total > 1 else ""
 						if tool_name == "get_location":
@@ -64,18 +65,15 @@ async def run_cli() -> None:
 						choice = input("是否允许？(y=同意 / n=拒绝): ").strip().lower()
 
 						if choice == "y":
-							decision = {"type": "approve"}
+							decision = approve_decision()
 						else:
-							decision = {
-								"type": "reject",
-								"message": "用户拒绝了位置授权，请直接告知用户因未获得位置授权无法查询。",
-							}
+							decision = reject_decision(tool_name)
 
-						logger.info("HITL 人工决策记录 ({}/{}): {} -> {}", idx, total, tool_name, decision["type"])
+						log_decision(idx, total, tool_name, decision)
 						decisions.append(decision)
 
 					# 一次性提交与 action_requests 数量严格对齐的 decisions 列表
-					payload = Command(resume={"decisions": decisions})
+					payload = build_resume_command(action_requests, decisions)
 					continue
 
 				# 无断点，打印最终助手回复
