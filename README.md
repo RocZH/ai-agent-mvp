@@ -123,11 +123,12 @@ uv sync --frozen
 ```
 
 核心依赖组件清单：
-* `pydantic-settings`、`loguru`
-* `"mcp>=1.9.0,<2.0"`、`uvicorn`、`starlette`、`langchain-mcp-adapters`
+* `pydantic-settings`、`loguru`、`uvicorn`、`starlette`
+* `"mcp>=1.9.0,<2.0"`、`langchain-mcp-adapters`
 * `deepagents`、`langchain-openai`
 * `langgraph-checkpoint-sqlite`、`aiosqlite`
 * `lark-oapi`
+*  `"a2a-sdk[http-server]"`
 
 ### 2. 配置环境变量
 
