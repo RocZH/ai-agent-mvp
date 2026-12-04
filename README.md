@@ -4,7 +4,7 @@
 
 它依托 Deep Agents 的 `SkillsMiddleware` 与自定义 `tools_resolver`，首轮对话上下文不暴露任何业务工具与 MCP Schema，仅当大模型读取对应技能的 `SKILL.md` 后，才动态解锁对应的本地工具及 MCP 服务工具组。
 
-敏感操作人机协同（HITL）依托 `interrupt_on` 拦截目标工具，挂起 LangGraph 图执行并推送审批请求，并通过飞书 WebSocket 长连接主动出站建连，支持交互式审批卡片（点击按钮即时更新卡片状态并恢复图执行）。
+此外，敏感操作人机协同（HITL）依托 `interrupt_on` 拦截目标工具，挂起 LangGraph 图执行并推送审批请求，并通过飞书 WebSocket 长连接主动出站建连，支持交互式审批卡片（点击按钮即时更新卡片状态并恢复图执行）。
 
 ---
 
@@ -41,30 +41,25 @@ ai-agent-mvp/                         # 本项目根目录
 │   ├── weather_server.py             # [独立进程 1] HTTP 模式 + Token 鉴权 (端口 8001)
 │   └── public_server.py              # [由主进程自动拉起] Stdio 模式 (无需手动启动)
 ├── core/                             # 核心大脑（纯业务逻辑与配置，与 IM 平台解耦）
-│   ├── __init__.py
 │   ├── config.py                     # pydantic-settings 统一强类型配置
 │   ├── logger.py                     # Loguru 日志配置（stderr 彩色高亮 + 按天文件轮转）
 │   ├── tools.py                      # 独立本地业务工具集与注册表（供懒加载查表）
-│   └── agent_builder.py              # 组装 Deep Agent + SkillsMiddleware + HITL + SQLite 持久化
+│   ├── agent_builder.py              # 组装 Deep Agent + SkillsMiddleware + HITL + SQLite 持久化
+│   └── ...                           # 其余依赖子模块
 ├── adapters/                         # 渠道连接器层与本地调试器
-│   ├── __init__.py
 │   ├── cli_runner.py                 # 终端本地交互调试入口
-│   └── feishu_bot.py                 # 飞书长连接 + 交互卡片适配器
+│   └── feishu/                       # 飞书长连接 + 交互卡片适配器包
+│       ├── bot.py                    # 飞书长连接事件编排与 HITL 审批流入口
+│       └── ...                       # 其余依赖子模块
 ├── data/                             # 运行时生成的 SQLite 持久化状态数据目录
 ├── logs/                             # 运行时生成的按天轮转日志文件目录
-├── tests/                            # 自动化测试套件（pytest importlib 模式加载）
-│   ├── test_mcp_servers.py           # 双 MCP 服务连通性与 401 Token 鉴权测试
-│   ├── test_skills_assets.py         # 技能 Frontmatter、模板占位符与脚本执行测试
-│   ├── test_tools.py                 # 本地工具参数范围校验单元测试
-│   └── test_llm_bind_tools.py        # 大模型 Function Calling 集成测试
+├── tests/                            # 自动化测试套件目录（pytest importlib 模式加载）
 └── main.py                           # [主进程入口] 启动飞书 IM 机器人
 ```
 
-
+---
 
 ## 运行时架构
-
----
 
 ```text
 [容器 / 终端 1]  make weather_mcp (mcp_servers/weather_server.py)
@@ -72,14 +67,13 @@ ai-agent-mvp/                         # 本项目根目录
                                             ▲
                                             │ (按需懒加载 + Bearer Token 远程调用)
                                             │
-[容器 / 终端 2]  make bot (main.py) ──► adapters/feishu_bot.py (飞书 WebSocket 长连接 + 交互卡片)
+[容器 / 终端 2]  make bot (main.py) ──► adapters/feishu/bot.py (飞书 WebSocket 长连接 + 交互卡片)
                    │                        │
                    │ (自动拉起并托管)         ▼ (跨线程事件循环安全桥接: ainvoke / Command resume)
                    ▼                    core/agent_builder.py (Deep Agent + SkillsMiddleware + HITL)
          mcp_servers/public_server.py       ├──► core/tools.py (本地工具注册表)
              (Stdio 子进程)                  ├──► data/agent_checkpoints.db (SQLite 异步断点持久化)
                                             └──► .agents/skills/* & /dev/GPS (技能规范与模拟定位设备)
-
 ```
 
 
@@ -87,7 +81,7 @@ ai-agent-mvp/                         # 本项目根目录
 ## 端到端数据流（以飞书发送“今天有雨吗？”为例）
 
 ```text
-  飞书用户                    adapters/feishu_bot.py            core/agent_builder.py             本地环境 & MCP 服务
+  飞书用户                  adapters/feishu/bot.py             core/agent_builder.py             本地环境 & MCP 服务
      │                                 │                                  │                                 │
      ├── 1. 发送消息 "今天有雨吗？" ────►│                                  │                                 │
      │                                 ├── 2. 桥接至主循环 ainvoke ──────►│ (首轮零暴露任何业务工具)         │
@@ -104,7 +98,7 @@ ai-agent-mvp/                         # 本项目根目录
      │                                 │                                  │                                 │
      ├── 8. 点击 [✅ 允许获取] ───────►│                                  │                                 │
      │◄── (卡片即时更新为绿色已授权) ──┤                                  │                                 │
-     │                                 ├── 9. Command(resume=approve) ───►│                                 │
+     │                                 ├── 9. Command(resume=approve) ───►│ (经 core/hitl.py 构造恢复指令)  │
      │                                 │                                  ├── 10. 执行 get_location ───────►│
      │                                 │                                  ├── 11. 并发调用 public MCP ─────►│
      │                                 │                                  │     (get_city + get_datetime)   │
@@ -112,11 +106,10 @@ ai-agent-mvp/                         # 本项目根目录
      │                                 │                                  │     (Bearer Token -> get_weather) │
      │                                 │◄── 13. 套用模板生成单行播报 ─────┤                                 │
      │◄── 14. 回复最终结果 ────────────┤                                  │                                 │
-          "2026-12-03 成都市 晴转多云，16°C，微风"
-
+          "2026-12-04 成都市 晴转多云，16°C，微风"
 ```
 
-
+---
 
 ## 快速开始
 

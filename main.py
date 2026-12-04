@@ -1,4 +1,4 @@
-from adapters.feishu_bot import start_feishu_bot
+from adapters.feishu.bot import start_feishu_bot
 from core.logger import logger
 
 

@@ -33,3 +33,7 @@ markers = [
 	"integration: 需要连接外部大模型或内部 Ollama 的集成测试",
 ]
 addopts = "-m 'not integration'"    # 排除 @pytest.mark.integration
+filterwarnings = [# 过滤第三方库部分警告信息
+	"ignore:datetime\\.datetime\\.utcfromtimestamp\\(\\) is deprecated:DeprecationWarning:lark_oapi.*",
+	"ignore:There is no current event loop:DeprecationWarning:lark_oapi.*",
+]
