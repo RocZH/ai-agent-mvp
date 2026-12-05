@@ -146,7 +146,7 @@ uv sync --frozen
 
 ```bash
 cp .env.example .env
-# 自动生成随机 MCP 鉴权 Token 并写入 .env 配置行
+# 自动生成随机鉴权 Token 并写入 .env 配置
 make init-token
 ```
 
@@ -185,7 +185,7 @@ make weather_mcp
   ```bash
   make a2a
   ```
-* 查看路由信息可用`curl http://$A2A_SERVER_HOST:$A2A_SERVER_PORT/.well-known/agent-card.json -H "Authorization: Bearer $A2A_SERVER_TOKEN"`（需先 `source .env` 或替换变量配值）。
+* 查看路由信息可用`curl http://$A2A_SERVER_HOST:$A2A_SERVER_PORT/.well-known/agent-card.json -H "Authorization: Bearer $A2A_SERVER_TOKEN"`（可先 `source .env` 或是替换变量配值）。
 ---
 
 ## 自动化测试
