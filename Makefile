@@ -1,10 +1,11 @@
-.PHONY: init-token weather_mcp cli bot test integration-test test-one t
+.PHONY: init-token weather_mcp cli bot a2a test integration-test test-one t
 
 # 0. 自动生成新 Token 并替换 .env 里的配置行：
 init-token:
 	@uv run python -c 'import secrets, pathlib; p = pathlib.Path(".env"); text = p.read_text() if p.exists() else ""; token = secrets.token_hex(32); lines = [l for l in text.splitlines() if not l.startswith("WEATHER_MCP_TOKEN=")]; lines.append(f"WEATHER_MCP_TOKEN={token}"); p.write_text("\n".join(lines) + "\n"); print(f"已写入新 Token 到 .env: WEATHER_MCP_TOKEN={token[:8]}...")'
+	@uv run python -c 'import secrets, pathlib; p = pathlib.Path(".env"); text = p.read_text() if p.exists() else ""; token = secrets.token_hex(32); lines = [l for l in text.splitlines() if not l.startswith("A2A_SERVER_TOKEN=")]; lines.append(f"A2A_SERVER_TOKEN={token}"); p.write_text("\n".join(lines) + "\n"); print(f"已写入新 Token 到 .env: A2A_SERVER_TOKEN={token[:8]}...")'
 
-# 1. 启动带 Token 鉴权的天气 MCP 服务（终端 1）
+# 1. 启动带 Token 鉴权的天气 MCP 服务端（终端 1）
 weather_mcp:
 	uv run python mcp_servers/weather_server.py
 
@@ -16,7 +17,11 @@ cli:
 bot:
 	uv run python main.py
 
-# 4. 运行单元测试
+# 4. 启用带 Token 鉴权的 A2A 服务端（终端 3）
+a2a:
+	uv run python -c "from adapters.a2a.server import run_a2a_server; run_a2a_server()"
+
+# 5. 运行单元测试
 test:
 	uv run pytest -v
 
