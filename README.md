@@ -1,10 +1,13 @@
-# AI Agent MVP — 基于 Agent Skills 与 MCP 的轻量级智能体参考架构
+# AI Agent MVP — 基于 MCP、Agent Skills、A2A 与 HCI 的轻量级智能体参考架构
 
-本项目是一个遵循 **Agent Skills 开放规范** 与 **Model Context Protocol (MCP)** 标准的轻量智能体（MVP）实现。
+本项目是一个遵循 **Model Context Protocol (MCP)**、**Agent Skills**、**Agent2Agent (A2A)** 协议，并融合 **HCI（人机交互及人工审批介入）** 理念的轻量级智能体（MVP）参考架构实现。
 
-它依托 Deep Agents 的 `SkillsMiddleware` 与自定义 `tools_resolver`，首轮对话上下文不暴露任何业务工具与 MCP Schema，仅当大模型读取对应技能的 `SKILL.md` 后，才动态解锁对应的本地工具及 MCP 服务工具组。
+单一开放协议往往无法同时兼顾业务系统解耦、AI 赋能 Token 成本、跨系统互联互通与终端用户体验。本项目通过分层渐进式抽象追求建立能力闭环：
 
-此外，敏感操作人机协同（HITL）依托 `interrupt_on` 拦截目标工具，挂起 LangGraph 图执行并推送审批请求，并通过飞书 WebSocket 长连接主动出站建连，支持交互式审批卡片（点击按钮即时更新卡片状态并恢复图执行）。
+1. **MCP 标准层**：将业务单元能力（带鉴权的 HTTP 外部接口、Stdio 本地服务）封装为标准化的原子工具插槽 `Tools`。
+2. **Agent Skills 规范层**：用自然语言编排业务流程形成智能体的技能资产，工程实现上依托 Deep Agents 的 `SkillsMiddleware` 与自定义 `tools_resolver` 实现按需懒加载 Tools，解决工具爆炸与上下文冗余问题。
+3. **A2A 协议层**：将流程化的 Skills 产出和 `Task` 状态机封装为可被自动发现的智能体，暴露为带鉴权的 HTTP/JSON-RPC 端点，方便不同业务、团队或异构技术栈的 Agent 快速集成调用。
+4. **HCI 适配层**：负责无缝接入日常高频使用的 IM 应用平台；同时针对敏感操作，依托 `interrupt_on` 的 `HITL` 机制挂起 LangGraph 图执行，并借助飞书 WebSocket 长连接构建并推送交互式审批卡片（点击按钮即时更新卡片 UI 状态并恢复图执行）。
 
 ---
 
@@ -40,17 +43,20 @@ ai-agent-mvp/                         # 本项目根目录
 ├── mcp_servers/                      # 外部能力提供方（MCP 服务端）
 │   ├── weather_server.py             # [独立进程 1] HTTP 模式 + Token 鉴权 (端口 8001)
 │   └── public_server.py              # [由主进程自动拉起] Stdio 模式 (无需手动启动)
-├── core/                             # 核心大脑（纯业务逻辑与配置，与 IM 平台解耦）
+├── core/                             # 核心大脑（纯业务逻辑与配置，跟外部渠道解耦）
 │   ├── config.py                     # pydantic-settings 统一强类型配置
 │   ├── logger.py                     # Loguru 日志配置（stderr 彩色高亮 + 按天文件轮转）
 │   ├── tools.py                      # 独立本地业务工具集与注册表（供懒加载查表）
 │   ├── agent_builder.py              # 组装 Deep Agent + SkillsMiddleware + HITL + SQLite 持久化
-│   └── ...                           # 其余依赖子模块
-├── adapters/                         # 渠道连接器层与本地调试器
+│   └── ...                           # 其余子模块（hitl、llm、mcp_pool、persistence、resolver 等）
+├── adapters/                         # 外部渠道与协议连接器层
 │   ├── cli_runner.py                 # 终端本地交互调试入口
-│   └── feishu/                       # 飞书长连接 + 交互卡片适配器包
-│       ├── bot.py                    # 飞书长连接事件编排与 HITL 审批流入口
-│       └── ...                       # 其余依赖子模块
+│   ├── feishu/                       # 飞书长连接 + 交互卡片适配器包（HCI 日常入口）
+│   │   ├── bot.py                    # 飞书长连接事件编排与 HITL 审批流入口
+│   │   └── ...                       # 其余子模块（cards、client、runtime）
+│   └── a2a/                          # A2A 协议服务端适配器包（面向外部 Agent 协同）
+│       ├── card.py                   # 自动扫描技能生成 /.well-known/agent-card.json
+│       └── server.py                 # 带 Bearer Token 鉴权的 A2A JSON-RPC 服务
 ├── data/                             # 运行时生成的 SQLite 持久化状态数据目录
 ├── logs/                             # 运行时生成的按天轮转日志文件目录
 ├── tests/                            # 自动化测试套件目录（pytest importlib 模式加载）
@@ -74,6 +80,10 @@ ai-agent-mvp/                         # 本项目根目录
          mcp_servers/public_server.py       ├──► core/tools.py (本地工具注册表)
              (Stdio 子进程)                  ├──► data/agent_checkpoints.db (SQLite 异步断点持久化)
                                             └──► .agents/skills/* & /dev/GPS (技能规范与模拟定位设备)
+                                            ▲
+                                            │ (异步原生调用: ainvoke / Command resume)
+[按需 / 终端 3]  make a2a           ──► adapters/a2a/server.py (A2A JSON-RPC + Bearer Token, 端口 8002)
+                                         └── 自动暴露 /.well-known/agent-card.json 供外部 Agent 发现调用
 ```
 
 
@@ -122,13 +132,13 @@ ai-agent-mvp/                         # 本项目根目录
 uv sync --frozen
 ```
 
-核心依赖组件清单：
+#### 核心依赖组件清单：
 * `pydantic-settings`、`loguru`、`uvicorn`、`starlette`
 * `"mcp>=1.9.0,<2.0"`、`langchain-mcp-adapters`
 * `deepagents`、`langchain-openai`
 * `langgraph-checkpoint-sqlite`、`aiosqlite`
 * `lark-oapi`
-*  `"a2a-sdk[http-server]"`
+* `"a2a-sdk[http-server]"`
 
 ### 2. 配置环境变量
 
@@ -136,7 +146,7 @@ uv sync --frozen
 
 ```bash
 cp .env.example .env
-# 自动生成高强度随机 MCP 鉴权 Token 并写入 .env 配置行
+# 自动生成随机 MCP 鉴权 Token 并写入 .env 配置行
 make init-token
 ```
 
@@ -171,6 +181,11 @@ make weather_mcp
 3. **事件配置**：订阅方式选择 **「使用长连接接收事件」**，添加事件 **「接收消息」**（`im.message.receive_v1`）。
 4. **回调配置**：订阅方式选择 **「使用长连接接收回调」**，添加回调 **「卡片回传交互」**（`card.action.trigger`）。
 
+#### 按需：启用 A2A 服务端
+  ```bash
+  make a2a
+  ```
+* 查看路由信息可用`curl http://$A2A_SERVER_HOST:$A2A_SERVER_PORT/.well-known/agent-card.json -H "Authorization: Bearer $A2A_SERVER_TOKEN"`（需先 `source .env` 或替换变量配值）。
 ---
 
 ## 自动化测试

@@ -17,8 +17,7 @@ cli:
 bot:
 	uv run python main.py
 
-# 4. 启用带 Token 鉴权的 A2A 服务端
-#curl http://127.0.0.1:8002/.well-known/agent-card.json -H "Authorization: Bearer $$A2A_SERVER_TOKEN"
+# 4. 启用带 Token 鉴权的 A2A 服务端（终端 3）
 a2a:
 	uv run python -c "from adapters.a2a.server import run_a2a_server; run_a2a_server()"
 
